@@ -14,7 +14,7 @@
  *                                      #   (stock patterns can never be deleted)
  *   palette_folder: Colors             # optional: folder whose solid colors fill the palette
  */
-const VERSION = "0.6.1";
+const VERSION = "0.6.2";
 
 // Used only when the controller's Colors folder isn't available.
 const PALETTE = [
@@ -74,6 +74,13 @@ const TYPE_HELP = {
   "Multi-Paint": "Paints in blocks",
 };
 const MAX_SWATCH = 10;
+
+// Values from entity state go into innerHTML, so only trust known shapes.
+// A pattern type is used only when it is one of ours; a color only when it is
+// a plain #rrggbb.
+const knownType = (t) => (typeof t === "string" && Object.hasOwn(TYPE_HELP, t) ? t : "");
+const HEX = /^#[0-9a-f]{6}$/i;
+const hexList = (list) => (Array.isArray(list) ? list.filter((c) => typeof c === "string" && HEX.test(c)) : []);
 const FAV = "__favorites__";
 
 const hexToRgb = (h) => {
@@ -81,7 +88,7 @@ const hexToRgb = (h) => {
   return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16));
 };
 const rgbToHex = (r, g, b) =>
-  "#" + [r, g, b].map((x) => Math.max(0, Math.min(255, x)).toString(16).padStart(2, "0")).join("");
+  "#" + [r, g, b].map((x) => Math.max(0, Math.min(255, Math.round(Number(x)) || 0)).toString(16).padStart(2, "0")).join("");
 const triples = (flat) => {
   const out = [];
   for (let i = 0; i + 2 < (flat || []).length; i += 3) out.push(rgbToHex(flat[i], flat[i + 1], flat[i + 2]));
@@ -199,7 +206,7 @@ class JellyFishCard extends HTMLElement {
     const a = (this._state && this._state.attributes) || {};
     // Keep "off" spacers (they're part of looks like 1-on-3-off), but start
     // from warm white if nothing is actually lit.
-    let playing = (a.colors || []).slice(0, this._maxColors());
+    let playing = hexList(a.colors).slice(0, this._maxColors());
     // Gaps are unlit bulbs in the color list (that's how the stock "1 On 3 Off"
     // looks do it), so turn an even pattern of them back into the gap setting.
     let gap = 0;
@@ -208,7 +215,7 @@ class JellyFishCard extends HTMLElement {
     const colors = playing.some(lit) ? playing : [];
     this._draft = {
       colors: colors.length ? colors : ["#ffbe6e"],
-      type: a.pattern_type && TYPE_HELP[a.pattern_type] ? a.pattern_type : "Color",
+      type: knownType(a.pattern_type) || "Color",
       speed: a.speed || 50,
       direction: a.direction && a.direction !== "" ? a.direction : "Center",
       gap,
@@ -429,13 +436,14 @@ class JellyFishCard extends HTMLElement {
   // ------------------------------------------------------------------ render
   _string(colors, { count = 18, cls = "", motion = "" } = {}) {
     // Off (black) colors are spacers in a pattern: draw them as unlit bulbs.
-    const use = colors && colors.length ? colors : ["#000000"];
+    const safe = hexList(colors);
+    const use = safe.length ? safe : ["#000000"];
     let dots = "";
     for (let i = 0; i < count; i++) {
       const c = use[i % use.length];
       dots += lit(c) ? `<i style="--c:${c};--i:${i}"></i>` : `<i class="unlit" style="--i:${i}"></i>`;
     }
-    return `<span class="string ${cls}" data-motion="${motion}">${dots}</span>`;
+    return `<span class="string ${esc(cls)}" data-motion="${esc(motion)}">${dots}</span>`;
   }
 
   _render() {
@@ -472,7 +480,11 @@ class JellyFishCard extends HTMLElement {
     const unavailable = st.state === "unavailable";
     const pct = a.brightness ? Math.max(1, Math.round((a.brightness * 100) / 255)) : 0;
     const effect = a.effect && a.effect !== "off" ? a.effect : null;
-    const colors = (a.colors || []).length ? a.colors : a.rgb_color ? [rgbToHex(...a.rgb_color)] : [];
+    const colors = hexList(a.colors).length
+      ? hexList(a.colors)
+      : Array.isArray(a.rgb_color)
+        ? [rgbToHex(...a.rgb_color.map(Number))]
+        : [];
     const look = effect ? effect.split("/").pop() : colors.length ? "Solid color" : "";
     const breathing = on && a.breathing ? a.breathing : null;
     const status = unavailable
@@ -480,12 +492,13 @@ class JellyFishCard extends HTMLElement {
       : !on
         ? "Off"
         : breathing
-          ? `${look}${look ? ", " : ""}breathing ${breathing.low}–${breathing.high}%`
+          ? `${look}${look ? ", " : ""}breathing ${Number(breathing.low)}–${Number(breathing.high)}%`
           : `${look}${look ? ", " : ""}${pct}%`;
-    const motion = on && a.pattern_type && a.pattern_type !== "Color" ? a.pattern_type.toLowerCase() : "";
+    const type = knownType(a.pattern_type);
+    const motion = on && type && type !== "Color" ? type.toLowerCase() : "";
     // A speed slider on the main card, shown only when an animated look is
     // playing (hidden for solid colors, which have no speed).
-    const animated = on && !unavailable && effect && a.pattern_type && a.pattern_type !== "Color";
+    const animated = on && !unavailable && effect && type && type !== "Color";
     const spd = Number.isFinite(a.speed) ? a.speed : 50;
     const name = this._config.name || a.friendly_name || "JellyFish";
 
