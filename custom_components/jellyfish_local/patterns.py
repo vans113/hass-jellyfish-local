@@ -11,6 +11,13 @@ from typing import Any
 
 # Effect types the controller understands (from the JellyFish API docs).
 PATTERN_TYPES = ["Color", "Chase", "Paint", "Stacker", "Sequence", "Multi-Paint"]
+
+
+def known(value: object, allowed: Iterable[str]) -> str | None:
+    """Return value only if it is one of allowed (controller strings are untrusted)."""
+    return value if isinstance(value, str) and value in allowed else None
+
+
 DIRECTIONS = ["Left", "Center", "Right"]
 EFFECTS_BETWEEN = ["No Color Transform", "Repeat", "Progression", "Fade", "Fill with Black"]
 

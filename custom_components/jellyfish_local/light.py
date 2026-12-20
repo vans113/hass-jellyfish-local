@@ -53,6 +53,7 @@ from .patterns import (
     PATTERN_TYPES,
     build_config,
     color_triples,
+    known,
     wire_speed_to_ui,
 )
 
@@ -228,14 +229,16 @@ class _JellyFishLight(LightEntity):
         run = cfg.get("runData") or {}
         attrs.update(
             {
-                "pattern_type": cfg.get("type") or state.pattern_type,
+                # The controller accepts anything from the network, so only pass on
+                # values we know; the frontend never sees free text from here.
+                "pattern_type": known(cfg.get("type") or state.pattern_type, PATTERN_TYPES),
                 "activated_by": state.activated_by,
                 # For the card's editor ("edit what's playing").
                 "colors": [
                     f"#{r:02x}{g:02x}{b:02x}" for r, g, b in color_triples(cfg.get("colors") or [])
                 ],
                 "speed": wire_speed_to_ui(run.get("speed")),
-                "direction": cfg.get("direction"),
+                "direction": known(cfg.get("direction"), DIRECTIONS),
                 "spacing": cfg.get("spaceBetweenPixels"),
             }
         )

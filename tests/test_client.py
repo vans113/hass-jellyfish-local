@@ -300,3 +300,11 @@ async def test_delete_pattern(client, fake):
     with pytest.raises(ValueError):
         await client.delete_pattern("Nope/Nope")
     assert "Christmas/Candy Cane" in fake.pattern_configs
+
+
+def test_known_rejects_untrusted_strings() -> None:
+    from custom_components.jellyfish_local.patterns import PATTERN_TYPES, known
+
+    assert known("Chase", PATTERN_TYPES) == "Chase"
+    assert known('x"><img src=x onerror=alert(1)>', PATTERN_TYPES) is None
+    assert known(None, PATTERN_TYPES) is None and known(5, PATTERN_TYPES) is None

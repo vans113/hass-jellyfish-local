@@ -65,7 +65,7 @@ async def ws_catalog(
             {
                 "key": key,
                 "name": name,
-                "type": cfg.get("type"),
+                "type": cfg.get("type") if cfg.get("type") in PATTERN_TYPES else None,
                 "colors": cfg.get("colors") or [],
                 "read_only": key in data.read_only,
                 "deletable": client.is_deletable(key),

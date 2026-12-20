@@ -14,7 +14,7 @@
  *                                      #   (stock patterns can never be deleted)
  *   palette_folder: Colors             # optional: folder whose solid colors fill the palette
  */
-const VERSION = "0.6.2";
+const VERSION = "0.6.3";
 
 // Used only when the controller's Colors folder isn't available.
 const PALETTE = [
@@ -217,7 +217,7 @@ class JellyFishCard extends HTMLElement {
       colors: colors.length ? colors : ["#ffbe6e"],
       type: knownType(a.pattern_type) || "Color",
       speed: a.speed || 50,
-      direction: a.direction && a.direction !== "" ? a.direction : "Center",
+      direction: ["Left", "Center", "Right"].includes(a.direction) ? a.direction : "Center",
       gap,
       saving: false,
       name: "",
